@@ -3,7 +3,7 @@
 const G = KK.make(KK_DATA), T = KK.TIERS, B = KK_BILD, K = KK_KARTE;
 const app = document.getElementById('app'), live = document.getElementById('live');
 const SECS = 25;
-const SHARE = 'https://giggeles.github.io/kickillion/'; // Adresse für geteilte Texte, bei einem Umzug hier ändern
+const SHARE = 'https://giggeles.github.io/goallion/'; // Adresse für geteilte Texte, bei einem Umzug hier ändern
 const mem = {}; // Ersatz, falls der Browser das Speichern verbietet
 const store = { get(k, d) { try { const v = localStorage.getItem('kk:' + k) ?? mem[k]; return v ? JSON.parse(v) : d; } catch { return mem[k] ? JSON.parse(mem[k]) : d; } }, set(k, v) { mem[k] = JSON.stringify(v); try { localStorage.setItem('kk:' + k, mem[k]); } catch {} } };
 let lang = store.get('lang', (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en');
@@ -37,7 +37,7 @@ function home() {
   show(`<header class="hero"><div class="top"><button id="rules">${L.rules}</button><button id="snd" aria-pressed="${sound}" title="${L.sound}">${sound ? L.soundOn : L.soundOff}</button><button id="lang" lang="${lang === 'de' ? 'en' : 'de'}" aria-label="${L.langL}">${L.lang}</button></div>
   <div class="sky">${B.stadium}</div><div class="turf"></div>
   <div class="dig"><div class="burrow"><div class="hole"></div>${B.mole()}</div><div class="wrap">
-   <h1 class="logo" aria-label="Kickillion">${[...'KICKILLION'].map((c, i) => `<span aria-hidden="true" style="--i:${i}">${c}</span>`).join('')}</h1>
+   <h1 class="logo" aria-label="Goallion">${[...'GOALLION'].map((c, i) => `<span aria-hidden="true" style="--i:${i}">${c}</span>`).join('')}</h1>
    <div class="intro"><p class="sub">${L.sub}</p><div class="row"><button class="btn big" id="daily">${done ? L.dailyDone : d && d.r.length ? L.dailyOn(n) : L.dailyGo(n)}</button></div>
    <p class="soft">${done ? `${L.next} <b id="cd"></b>` : L.dailyD}</p>
    ${st.n ? `<div class="stats"><span><b>${st.streak}</b>${L.streak}</span><span><b>${st.best}</b>${L.bestS}</span><span><b>${st.n}</b>${L.played}</span></div>` : ''}</div>

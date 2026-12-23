@@ -234,6 +234,7 @@ dialog li{margin-bottom:10px}
 dialog ul{padding-left:20px}
 
 @media(max-width:760px){
+ .logo{font-size:clamp(46px,18vw,120px)}
  .dig{padding:30px 0 250px;background:linear-gradient(var(--s1) 0 52%,var(--s2) 52%)}
  .burrow{width:270px;right:-34px}
  .cham{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}

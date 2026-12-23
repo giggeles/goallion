@@ -1,6 +1,6 @@
-# Kickillion
+# Goallion
 
-Fußballquiz, bei dem die naheliegende Antwort verliert. Deutsch und Englisch, läuft im Browser: https://giggeles.github.io/kickillion/
+Fußballquiz, bei dem die naheliegende Antwort verliert. Deutsch und Englisch, läuft im Browser: https://giggeles.github.io/goallion/
 
 Reines HTML, CSS und JavaScript ohne Bauschritt. `index.html` öffnen genügt.
 
