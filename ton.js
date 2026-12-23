@@ -1,61 +1,62 @@
-/* Alle Geräusche entstehen im Browser, es gibt keine Tondateien. */
-(function () {
-  let ac, out, rausch;
-  function start(ctx) { // eigener Kontext nur für Tests
-    if (ctx) { ac = ctx; } else if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); }
-    if (ac.state === 'suspended' && ac.resume && !ctx) ac.resume();
-    if (!out || out.context !== ac) {
-      const k = ac.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 6; out = ac.createGain(); out.gain.value = 1.5; out.connect(k); k.connect(ac.destination);
-      rausch = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = rausch.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    return ac.currentTime + .01;
+/* Klänge: fertige kleine Aufnahmen aus ton/, im Browser gemischt. Kurve, Kapelle und Pfiffe entstehen mit werkzeug/klang/bauen.py. */
+window.KK_TON = (() => {
+  const VON = 'ton/', LAENGE = { k0: 14, k1: 13, k2: 12.8, k3: 12.8, k4: 12.8, k5: 12.864, spannung: 4.2 }; // Schleifen: jede Stelle passt nach dieser Dauer nahtlos auf sich selbst
+  const REIHE = ['ok', 'frage', 'kick', 'spannung', 'linie1', 'linie2', 'linie3', 'linie4', 'linie5', 'linie6', 'aufprall', 'p10', 'p0', 'pfiff0', 'p30', 'p15', 'p60', 'falsch', 'tick', 'aus', 'nadel', 'p85', 'schweb', 'kick2', 'p100', 'zaehl', 'ausbau', 'bruell', 'schluss2', 'schluss3', 'schluss1', 'schluss4', 'zuender', 'boom'];
+  const LANG = /^(p\d|schluss|ausbau|bruell|aus$)/, DUCKT = { p30: .6, p60: .5, p85: .45, p100: .35, ausbau: .5, schluss1: .4, schluss2: .4, schluss3: .35, schluss4: .3, boom: .5, bruell: .5 };
+  const roh = {}, spiele = new Set(); let ac, haupt, effekte, rang, ducke, sieb, schleife = null, wunsch = [-1, 0], raun = null, wach = false, still = false;
+  const decke = b => new Promise((ja, nein) => { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, c = new O(2, 64, 44100), p = c.decodeAudioData(b, ja, nein); if (p && p.then) p.then(ja, nein); });
+  const lade = n => roh[n] || (roh[n] = fetch(`${VON}${n}.mp3`).then(r => { if (!r.ok) throw r.status; return r.arrayBuffer(); }).then(decke).then(b => (roh[n].b = b), () => { delete roh[n]; return null; }));
+  const bereit = n => roh[n] && roh[n].b;
+  function start() {
+    if (ac) return true; const C = window.AudioContext || window.webkitAudioContext; if (!C) return false; ac = new C({ latencyHint: 'interactive' });
+    const K = ac.createDynamicsCompressor(); K.threshold.value = -7; K.knee.value = 5; K.ratio.value = 12; K.attack.value = .003; K.release.value = .16; haupt = ac.createGain(); haupt.gain.value = 1; haupt.connect(K).connect(ac.destination);
+    effekte = ac.createGain(); effekte.connect(haupt); ducke = ac.createGain(); sieb = ac.createBiquadFilter(); sieb.type = 'lowpass'; sieb.frequency.value = 5200; sieb.Q.value = .4; rang = ac.createGain(); rang.connect(sieb).connect(ducke).connect(haupt); return true;
   }
-  const kurve = (p, t, L) => { p.setValueAtTime(.0001, t); for (const [dt, v] of L) p.linearRampToValueAtTime(Math.max(.0001, v), t + dt); };
-  function tone(t, f, d, g, type = 'triangle', f2) {
-    const o = ac.createOscillator(), a = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d);
-    a.gain.setValueAtTime(.0001, t); a.gain.exponentialRampToValueAtTime(g, t + .008); a.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(a).connect(out); o.start(t); o.stop(t + d + .02);
+  /** Browser geben Ton erst nach einer Berührung frei, iPhones nach jeder Unterbrechung wieder neu */
+  function wecken() {
+    if (still || !start()) return; if (ac.state !== 'running') { const p = ac.resume(); if (p) p.then(weiter, () => {}); if (!wach) { const q = ac.createBufferSource(); q.buffer = ac.createBuffer(1, 1, 22050); q.connect(ac.destination); q.start(); } } wach = true; weiter();
   }
-  function wind(t, d, L, f, f2, q = .8, type = 'bandpass') {
-    const s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(); s.buffer = rausch; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); b.frequency.linearRampToValueAtTime(f2, t + d);
-    kurve(a.gain, t, L); s.connect(b).connect(a).connect(out); s.start(t, Math.random()); s.stop(t + d);
+  const weiter = () => { if (ac && ac.state === 'running' && wunsch[0] >= 0 && !schleife) kulisse(...wunsch); };
+  const gleite = (p, v, t) => { const j = ac.currentTime; p.cancelScheduledValues(j); p.setTargetAtTime(v, j, Math.max(.01, t / 3)); };
+  function ab(n, g = 1, rate = 1, ziel = effekte) {
+    const b = bereit(n); if (!b) { lade(n); return null; } const q = ac.createBufferSource(), a = ac.createGain(); q.buffer = b; q.playbackRate.value = rate; a.gain.value = g; q.connect(a).connect(ziel); q.start();
+    const x = { n, q, a }; spiele.add(x); q.onended = () => spiele.delete(x); return x;
   }
-  /** Trillerpfeife: zwei hohe Töne, von der Kugel zerhackt */
-  function pfiff(t, d, g = .16) {
-    const a = ac.createGain(), z = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
-    z.gain.value = .6; l.frequency.value = 38; lg.gain.value = .4; l.connect(lg).connect(z.gain); l.start(t); l.stop(t + d);
-    kurve(a.gain, t, [[.015, g], [d - .04, g * .9], [d, 0]]);
-    for (const [f, v] of [[2750, 1], [3120, .55]]) { const o = ac.createOscillator(), h = ac.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(f * .93, t); o.frequency.linearRampToValueAtTime(f, t + .04); h.gain.value = v; o.connect(h).connect(z); o.start(t); o.stop(t + d); }
-    z.connect(a).connect(out); wind(t, d, [[.02, g * .3], [d, 0]], 3000, 3000, 3);
+  const aus = (x, t = .4) => { gleite(x.a.gain, 0, t); try { x.q.stop(ac.currentTime + t * 1.6); } catch {} };
+  const raeume = (t, wen = LANG) => { for (const x of spiele) if (wen.test(x.n)) aus(x, t); };
+  /** Kulisse leiser, solange etwas Großes klingt */
+  function ducken(v, d) { const p = ducke.gain, j = ac.currentTime; p.cancelScheduledValues(j); p.setTargetAtTime(v, j, .05); p.setTargetAtTime(1, j + d, .7); }
+  /** Das Raunen der Kurve: beginnt mit dem Schuss, steigt mit jeder Linie */
+  function raunen(i) {
+    if (i < 0) { if (raun) { aus(raun, .22); raun = null; } return; }
+    if (!raun) { const b = bereit('spannung'); if (!b) return lade('spannung'); raun = ab('spannung', .0001, .92); raun.q.loop = true; raun.q.loopStart = .15; raun.q.loopEnd = .15 + LAENGE.spannung; }
+    gleite(raun.a.gain, [.14, .24, .35, .48, .64, .8, 1.05][i], i ? .25 : .5); gleite(raun.q.playbackRate, .92 + .035 * i, .4);
   }
-  /** Publikum: raunen (tief, fallend) bis jubeln (hell, steigend) */
-  const kurvenlaerm = (t, d, g, hell) => { const L = [[d * .18, g], [d * .55, g * .8], [d, 0]]; wind(t, d, L, 480, 480 + hell * 500, .9); wind(t, d, L.map(([x, v]) => [x, v * .7]), 950, 950 + hell * 900, 1.2); };
-  const klatschen = (t, n, g) => { for (let i = 0; i < n; i++) { const s = t + i * .045 + Math.random() * .04; wind(s, .05, [[.003, g * (1 - i / n * .6)], [.05, 0]], 1500 + Math.random() * 900, 1300, 1.4); } };
-  const leiter = (t, N, g, dt = .1, d = .28, type) => N.forEach((f, i) => tone(t + i * dt, f, i === N.length - 1 ? d * 2 : d, g, type));
-  const C = 523.25, E = 659.25, G = 783.99, C2 = 1046.5, E2 = 1318.5;
-
-  const TON = {
-    frage: t => { pfiff(t, .13, .11); pfiff(t + .17, .2, .11); },
-    kick: t => { tone(t, 170, .13, .75, 'sine', 48); wind(t, .04, [[.002, .35], [.04, 0]], 1800, 900, .7); },
-    pfosten: t => { for (const [f, g] of [[620, .28], [1490, .2], [2380, .12], [3550, .06]]) tone(t, f, .9, g, 'sine'); tone(t, 150, .1, .5, 'sine', 60); },
-    falsch: t => tone(t, 170, .2, .2, 'sawtooth', 110),
-    ok: t => { tone(t, 520, .1, .14); tone(t + .08, 780, .16, .14); },
-    tick: t => tone(t, 900, .06, .1, 'sine'),
-    aus: t => { pfiff(t, .5, .13); },
-    boom: t => { tone(t, 110, .8, .8, 'sine', 30); wind(t, .7, [[.005, .8], [.7, 0]], 700, 90, .5, 'lowpass'); },
-    // je Punktzahl ein eigener Klang, von enttäuscht bis Tor
-    p0: t => { kurvenlaerm(t, 1, .42, -.7); leiter(t + .05, [311, 294, 277, 220], .16, .17, .22, 'sawtooth'); },
-    p10: t => { tone(t, C / 2, .3, .32); klatschen(t + .1, 4, .3); },
-    p15: t => { pfiff(t, .1, .14); pfiff(t + .16, .1, .14); pfiff(t + .32, .3, .14); tone(t + .7, 196, .35, .25, 'triangle', 165); },
-    p30: t => { leiter(t, [C, E], .28); klatschen(t + .1, 12, .3); },
-    p60: t => { leiter(t, [C, E, G], .28); kurvenlaerm(t, 1.4, .3, .5); klatschen(t + .2, 22, .32); },
-    p85: t => { kurvenlaerm(t, 1.8, .55, -.2); leiter(t + .15, [C, E, G, C2], .26); klatschen(t + .5, 26, .32); },
-    p100: t => { wind(t, .25, [[.01, .5], [.25, 0]], 2600, 900, .6); kurvenlaerm(t, 3.2, .85, 1); leiter(t + .12, [C, E, G, C2, G, C2, E2], .24, .12, .3, 'square'); for (const f of [233, 294, 349]) tone(t + .15, f, 1.3, .13, 'sawtooth'); klatschen(t + .4, 50, .3); }
+  const zufall = v => 1 + (Math.random() * 2 - 1) * v;
+  const REGEL = {
+    ok: () => { raeume(.5); ab('ok', 1, zufall(.02)); }, falsch: () => ab('falsch'), frage: () => { raeume(.35); raunen(-1); ab('frage', 1, zufall(.008)); }, aus: () => ab('aus'),
+    tick: x => ab('tick', .7 + .12 * (5 - x), 1 + .045 * (5 - x)), nadel: () => ab('nadel', 1, zufall(.03)), zaehl: u => ab('zaehl', .7 + .3 * u, .8 + .9 * u), zuender: r => ab('zuender', 1.15 - .5 * r, 1.45 - .45 * r),
+    kick: x => { if (x === 2) ab('kick2'); else { ab('kick', 1, zufall(.03)); raunen(0); } }, aufprall: h => ab('aufprall', Math.min(1.1, .3 + h / 7), 1.18 - Math.min(.35, h * .035)),
+    linie: i => { ab('linie' + i); raunen(i); }, schweb: () => { ab('schweb'); raunen(6); }, pfiff0: () => { raunen(-1); ab('pfiff0'); },
+    ausbau: s => ab('ausbau', 1, 2 ** ((s - 3) / 24)), schluss: f => { raeume(.3); gross('schluss' + (f < .18 ? 1 : f < .36 ? 2 : f < .72 ? 3 : 4)); }, bruell: () => { raeume(.1, /^bruell/); gross('bruell'); }, boom: () => gross('boom'),
   };
-  /** Schlusspfiff, danach so viel Jubel wie Punkte. f = Anteil der möglichen Punkte */
-  function schluss(t, f) {
-    pfiff(t, .22); pfiff(t + .34, .22); pfiff(t + .68, .8); const u = t + 1.45;
-    kurvenlaerm(u - .25, 1.2 + f * 3.4, .25 + f * .75, f < .18 ? -.6 : f * 1.4); klatschen(u, Math.round(8 + f * 70), .32);
-    leiter(u, f < .18 ? [G / 2, E / 2, C / 2] : f < .36 ? [C, E, G] : f < .54 ? [C, E, G, C2] : [C, C, C, E, G, E, G, C2], .24, f < .54 ? .16 : .13, .35, f < .54 ? 'triangle' : 'square');
+  const gross = (n, g = 1) => { const x = ab(n, g); if (x && DUCKT[n]) ducken(DUCKT[n], x.q.buffer.duration * .8); return x; };
+  function play(n, f) {
+    if (still || !start()) return; if (ac.state !== 'running') { wecken(); if (ac.state !== 'running' && !wach) return; }
+    if (/^p\d/.test(n)) { raunen(-1); return gross(n); } if (n === 'ausbau') ducken(DUCKT.ausbau, 2.2); return REGEL[n] ? REGEL[n](f) : ab(n);
   }
-  window.KK_TON = { play(n, f, ctx) { const t = start(ctx); n === 'schluss' ? schluss(t, f) : TON[n](t); }, namen: [...Object.keys(TON), 'schluss'] };
+  /** Kulisse der Stadionstufe (0 Dorfplatz bis 5 Goallion-Arena), -1 schaltet sie ab */
+  function kulisse(stufe, laut = .5) {
+    wunsch = [stufe, laut]; if (stufe < 0) { if (schleife) { aus(schleife, .4); schleife = null; } raunen_aus(); return; }
+    const n = 'k' + stufe; if (!bereit(n)) { lade(n).then(b => { if (b && wunsch[0] === stufe && wach) kulisse(...wunsch); }); return; } if (!wach || !ac) return;
+    if (schleife && schleife.n === n) return gleite(schleife.a.gain, laut * 2, 1.2);
+    if (schleife) aus(schleife, 1.6); const b = bereit(n); schleife = ab(n, .0001, 1, rang); if (!schleife) return; schleife.q.loop = true; schleife.q.loopStart = .15; schleife.q.loopEnd = .15 + LAENGE[n]; schleife.q.stop && 0; gleite(schleife.a.gain, laut * 2, 1.8);
+    if (stufe < 5) setTimeout(() => lade('k' + (stufe + 1)), 4000);
+  }
+  const raunen_aus = () => { if (ac) raunen(-1); };
+  const pause = v => { if (!ac) return; if (v) ac.suspend && ac.suspend(); else if (wach && !still) ac.resume(); };
+  const vorladen = () => { let i = 0; const f = () => { if (i < REIHE.length) lade(REIHE[i++]).then(f, f); }; f(); f(); f(); };
+  for (const e of ['pointerdown', 'touchend', 'keydown', 'click']) addEventListener(e, () => { if (!ac || ac.state !== 'running') wecken(); }, { capture: true, passive: true });
+  if (document.readyState === 'complete') setTimeout(vorladen, 60); else addEventListener('load', () => setTimeout(vorladen, 60));
+  return { play, kulisse, pause, lade, get zustand() { return { ac: ac && ac.state, schleife: schleife && schleife.n, raunen: !!raun, spielt: [...spiele].map(x => x.n), geladen: Object.keys(roh).filter(bereit) }; }, get ac() { return ac; }, get haupt() { return haupt; }, set stumm(v) { still = v; if (v && ac) { kulisse(-1); raeume(.1, /./); } } };
 })();
