@@ -95,30 +95,50 @@
     }
 
     // ---- Tagesrätsel
-    const CATS = { klub: 'klub', doppel: 'klub', legion: 'markt', transfer: 'markt', turnier: 'turnier', geo: 'geo', laender: 'geo', geburt: 'geburt' };
-    const cat = qi => CATS[Q[qi].c];
-    const pool = {}; Q.forEach((q, i) => { (pool[q.c] = pool[q.c] || []).push(i); });
-    const SLOTS = [['geo'], ['klub'], ['turnier'], null, ['legion', 'transfer'], ['geburt', 'laender'], ['doppel']];
-    // Beutel: jede Frage kommt erst wieder, wenn alle anderen ihres Platzes dran waren
-    function bag(cs, n, salt) {
-      const all = cs.flatMap(c => pool[c]); // feste Reihenfolge, damit sich nichts vor Ablauf des Beutels wiederholt
-      return shuffle(all, rng(hash('kk' + salt)))[n % all.length];
+    // Bestand der ersten Fassung: Spieltag 1 und alte Duelle (k1) ziehen nur daraus, damit sie gleich bleiben
+    const ALT = D.alt || Q.length, ALTM = D.altm || D.m.length;
+    const altCats = { klub: 'klub', doppel: 'klub', legion: 'markt', transfer: 'markt', turnier: 'turnier', geo: 'geo', laender: 'geo', geburt: 'geburt' };
+    const altSlots = [['geo'], ['klub'], ['turnier'], null, ['legion', 'transfer'], ['geburt', 'laender'], ['doppel']];
+    const alle = Q.map((_, i) => i).filter(i => !Q[i].x), alt = Q.map((_, i) => i).filter(i => i < ALT); // x: durch eine bessere Fassung ersetzt
+    const altTag = n => altSlots.map((s, i) => { if (!s) return { m: shuffle(D.m.slice(0, ALTM).map((_, x) => x), rng(hash('kartetag')))[n % ALTM] }; const p = s.flatMap(c => alt.filter(x => Q[x].c === c)); return { q: shuffle(p, rng(hash('kk' + i)))[n % p.length] }; });
+    function altMix(seed, n) {
+      const r = rng(hash('mix' + seed)), order = shuffle(['klub', 'markt', 'turnier', 'geo', 'geburt'], r), used = new Set(), out = [];
+      for (let i = 0; out.length < n; i++) { const p = alt.filter(x => altCats[Q[x].c] === order[i % 5] && !used.has(x)), x = p[Math.floor(r() * p.length)]; used.add(x); out.push({ q: x }); }
+      return out;
     }
-    function mapBag(n, salt) { return shuffle(D.m.map((_, i) => i), rng(hash('karte' + salt)))[n % D.m.length]; }
+
+    // Sieben Runden mit sieben verschiedenen Geschmacksrichtungen; höchstens zwei bis drei stammen aus den klassischen Listenfragen
+    const SLOTS = [['europa', 'geo'], ['klub', 'legion', 'transfer', 'geburt'], ['namen'], null, ['turnier', 'laender', 'frauen'], ['kurios'], ['verein', 'doppel']];
+    /** Beutel: Jede Frage kommt erst wieder, wenn alle anderen ihres Platzes dran waren. Fragen gleicher Bauart liegen darin weit auseinander. */
+    function mischen(ids, art, salt) {
+      const r = rng(hash('beutel' + salt)), g = {}; ids.forEach(x => (g[art(x)] = g[art(x)] || []).push(x));
+      const pos = []; for (const k in g) { const v = shuffle(g[k], r), o = r(); v.forEach((x, j) => pos.push([(j + o) / v.length, x])); }
+      return pos.sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(p => p[1]);
+    }
+    let beutel;
+    function tag(n) {
+      beutel = beutel || SLOTS.map((s, i) => s ? mischen(alle.filter(x => s.includes(Q[x].c)), x => Q[x].g, i) : mischen(D.m.map((_, x) => x), x => D.m[x][7], 'karte'));
+      return beutel.map((v, i) => SLOTS[i] ? { q: v[n % v.length] } : { m: v[n % v.length] });
+    }
     /** 7 Runden: {q:Index} oder {m:Kartenindex} */
-    const daily = n => SLOTS.map((s, i) => s ? { q: bag(s, n, i) } : { m: mapBag(n, 'tag') });
-    function mix(seed, n, cats) {
-      const r = rng(hash('mix' + seed)); const cs = cats && cats.length ? cats : ['klub', 'markt', 'turnier', 'geo', 'geburt'];
-      const order = shuffle(cs, r), used = new Set(), out = [];
-      for (let i = 0; out.length < n; i++) {
-        const c = order[i % order.length]; const all = Q.map((_, x) => x).filter(x => cat(x) === c && !used.has(x)); if (!all.length) { if (used.size >= Q.length) break; continue; }
-        const x = all[Math.floor(r() * all.length)]; used.add(x); out.push({ q: x });
+    const daily = n => n < 2 ? altTag(n) : tag(n);
+    const THEMEN = { klub: ['klub', 'doppel', 'verein'], markt: ['legion', 'transfer'], turnier: ['turnier', 'laender', 'frauen'], geo: ['geo'], geburt: ['geburt'], namen: ['namen'], kurios: ['kurios'], frauen: ['frauen'], europa: ['europa'] };
+    /** Bunte Mischung: erst das Thema, dann die Bauart, dann die Frage, damit große Gruppen die kleinen nicht verdrängen */
+    function mix(seed, n, themen) {
+      const r = rng(hash('mix' + seed)), order = shuffle(themen && themen.length ? themen : Object.keys(THEMEN).filter(t => t !== 'frauen'), r), used = new Set(), out = [], zuletzt = {};
+      for (let i = 0; out.length < n && used.size < Q.length; i++) {
+        const t = order[i % order.length], frei = alle.filter(x => THEMEN[t].includes(Q[x].c) && !used.has(x)); if (!frei.length) { if (order.every(o => alle.every(x => used.has(x) || !THEMEN[o].includes(Q[x].c)))) break; continue; }
+        let arten = [...new Set(frei.map(x => Q[x].g))]; if (arten.length > 1) arten = arten.filter(a => a !== zuletzt[t]);
+        const gr = arten.map(a => Math.sqrt(frei.filter(x => Q[x].g === a).length)); let z = r() * gr.reduce((a, b) => a + b, 0), k = 0; while (k < gr.length - 1 && (z -= gr[k]) > 0) k++; // große Bauarten etwas öfter
+        const a = zuletzt[t] = arten[k], p = frei.filter(x => Q[x].g === a), x = p[Math.floor(r() * p.length)]; used.add(x); out.push({ q: x });
       }
       return out;
     }
-    const maps = (seed, n) => shuffle(D.m.map((_, i) => i), rng(hash('gh' + seed))).slice(0, n).map(m => ({ m }));
+    /** Die fünf Fragen eines Duells. Kurze Schlüssel stammen aus der ersten Fassung. */
+    const duell = seed => seed.length > 5 ? mix('d' + seed, 5) : altMix('d' + seed, 5);
+    const maps = (seed, n) => mischen(D.m.map((_, i) => i), x => D.m[x][7], 'gh' + seed).slice(0, n).map(m => ({ m }));
 
-    return { D, E, Q, byId, name, match, tier, prob, better, daily, mix, maps, cat, index };
+    return { D, E, Q, byId, name, match, tier, prob, better, daily, mix, duell, maps, THEMEN, index };
   }
 
   // ---- Karte
@@ -129,23 +149,23 @@
   const dayKey = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
   const dayNo = key => Math.round((Date.parse(key + 'T00:00:00Z') - Date.UTC(2026, 11, 22)) / 864e5);
 
-  // ---- Duell-Code: k1-<seed>-<antworten>-<name>-<prüfziffer>
+  // ---- Duell-Code: k2-<seed>-<antworten>-<name>-<prüfziffer>; k1 mit fünfstelligem Schlüssel sind Duelle der ersten Fassung
   const PRUEF = '0123456789abcdefghijklmnopqrstuvwxyz';
-  const check = s => PRUEF[hash(s) % 36];
+  const check = s => PRUEF[hash(s) % 36], fassung = seed => seed.length > 5 ? 'k2' : 'k1';
   const clean = n => n.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').normalize('NFKD').replace(/[^a-z0-9]/g, '').slice(0, 14) || 'anonym';
   function encode(seed, ans, nm) {
     const r = rng(hash('x' + seed));
     const a = ans.map(v => (((v == null ? 0 : v + 1) ^ Math.floor(r() * 4096)) >>> 0).toString(36).padStart(3, '0')).join('');
-    const s = `k1-${seed}-${a}-${clean(nm)}`; return s + '-' + check(s);
+    const s = `${fassung(seed)}-${seed}-${a}-${clean(nm)}`; return s + '-' + check(s);
   }
   function decode(text) {
-    const m = /k1-([a-z0-9]{4,8})-([a-z0-9]{15})-([a-z0-9]{1,14})-([a-z0-9])(?![a-z0-9])/.exec(String(text).toLowerCase()); if (!m) return null;
-    if (check(m[0].slice(0, -2)) !== m[4]) return null;
-    const r = rng(hash('x' + m[1])); const ans = [];
-    for (let i = 0; i < 5; i++) { const v = parseInt(m[2].slice(i * 3, i * 3 + 3), 36) ^ Math.floor(r() * 4096); ans.push(v ? v - 1 : null); }
-    return { seed: m[1], ans, name: m[3][0].toUpperCase() + m[3].slice(1), code: m[0] };
+    const m = /(k[12])-([a-z0-9]{5,6})-([a-z0-9]{15})-([a-z0-9]{1,14})-([a-z0-9])(?![a-z0-9])/.exec(String(text).toLowerCase()); if (!m || m[1] !== fassung(m[2])) return null;
+    if (check(m[0].slice(0, -2)) !== m[5]) return null;
+    const r = rng(hash('x' + m[2])); const ans = [];
+    for (let i = 0; i < 5; i++) { const v = parseInt(m[3].slice(i * 3, i * 3 + 3), 36) ^ Math.floor(r() * 4096); ans.push(v ? v - 1 : null); }
+    return { seed: m[2], ans, name: m[4][0].toUpperCase() + m[4].slice(1), code: m[0] };
   }
-  const newSeed = () => Math.floor(Math.random() * 36 ** 5).toString(36).padStart(5, '0');
+  const newSeed = () => Math.floor(Math.random() * 36 ** 6).toString(36).padStart(6, '0');
 
   root.KK = { fold, dist, hash, rng, shuffle, TIERS, make, km, mapTier, dayKey, dayNo, encode, decode, newSeed };
 })(typeof window !== 'undefined' ? window : globalThis);

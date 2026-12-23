@@ -18,6 +18,7 @@ const say = t => { live.textContent = t; };
 const zahl = n => Math.round(n).toLocaleString(lang === 'en' ? 'en-GB' : 'de-DE');
 const nm = i => G.name(i, lang), qText = q => G.Q[q][lang];
 const det = (q, i) => { const d = (G.Q[q].d || [])[i] || ''; const p = d.split('|'); const s = p[lang === 'en' && p[1] ? 1 : 0].replace(/^1 Spiele$/, '1 Spiel').replace(/\b1\.F/g, '1. F'); return lang === 'en' ? s : s.replace(/Bayern Munich/g, 'Bayern München').replace(/Nuremberg/g, 'Nürnberg').replace(/Inter Milan/g, 'Inter Mailand').replace(/AC Milan/g, 'AC Mailand'); };
+const quelle = s => { s = (s || '').replace('results.csv', 'international_results').replace('REST Countries', 'mledoze/countries'); return lang === 'en' ? s.replace(/\bbis\b/, 'up to') : s; };
 const today = () => new Date(Date.now() + (+store.get('versatz', 0)) * 864e5);
 const dayNo = () => Math.max(1, KK.dayNo(KK.dayKey(today()))), tagKey = n => 'tag' + KK_DATA.v + ':' + n;
 
@@ -147,7 +148,7 @@ async function askQ(q, o) {
     const fin = r => { if (id !== run) return; stop(); res(r); }, stop = timer(id, SECS, () => fin({ i: null, why: 'time' }), delay); let fertig = false;
     on('form', () => { if (fertig) return; const t = a.value.trim(); if (!t) return a.focus();
       const m = G.match(q, t); if (m.i != null) { fertig = true; ton('ok'); return fin({ i: m.i, fuzzy: m.fuzzy }); }
-      ton('falsch'); msg.textContent = m.known != null ? (G.Q[q].ab ? L.knownAb : L.known)(nm(m.known), G.Q[q].ab) : L.unk; shake($('form')); a.select(); a.focus(); }, 'submit');
+      ton('falsch'); msg.textContent = m.known != null && !G.Q[q].o ? (G.Q[q].ab ? L.knownAb : L.known)(nm(m.known), G.Q[q].ab) : L.unk; shake($('form')); a.select(); a.focus(); }, 'submit');
     on('#pass', () => { if (fertig) return; fertig = true; fin({ i: null, why: 'pass' }); });
   });
 }
@@ -193,7 +194,7 @@ function karte(box, onTap) {
   return { pins(p) { pins = p; draw(); }, fitTo(a, b) { const gw = Math.abs(a[0] - b[0]) + 260, gh = Math.abs(a[1] - b[1]) + 260; s = Math.max(gw / w, gh / h); cx = (a[0] + b[0]) / 2; cy = (a[1] + b[1]) / 2; draw(); }, get lage() { return [s, cx, cy]; }, setLage(a, b, d) { s = a; cx = b; cy = d; draw(); }, ziel(a, b) { const gw = Math.abs(a[0] - b[0]) + 260, gh = Math.abs(a[1] - b[1]) + 300; return [Math.min(full(), Math.max(klein, gw / w, gh / h)), (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 20]; } };
 }
 const mName = m => { const x = KK_DATA.m[m]; return lang === 'en' && x[1] || x[0]; }, mPlace = m => { const x = KK_DATA.m[m]; return lang === 'en' && x[6] || x[5]; };
-const mapQ = m => (KK_DATA.m[m][7] === 'k' ? L.mapQk : L.mapQg)(mName(m));
+const mapQ = m => ({ k: L.mapQk, g: L.mapQg, o: L.mapQo })[KK_DATA.m[m][7]](mName(m)); // Klub, Geburtsort, kurioser Ort
 let blatt; // die Karte der laufenden Runde
 async function askMap(m, o) {
   const x = KK_DATA.m[m]; let id;
@@ -250,7 +251,7 @@ async function reveal(rd, r, o) {
   } else {
     const q = rd.q, Q = G.Q[q], p = r.i != null ? Math.round(G.prob(q, r.i) * 100) : 0, b = G.better(q, r.i, KK.rng(KK.hash(Q.id + (r.i ?? 'x')))).slice(-3);
     links = `<p class="said">${r.i != null ? esc(nm(Q.a[r.i])) : r.why === 'pass' ? L.passed : L.time}</p><p class="say">${r.i != null ? `${L.tierD[t]} <span class="soft">${det(q, r.i) ? esc(det(q, r.i)) + '. ' : ''}${L.of100(p)}.</span>` : `${L.tierD[0]} <span class="soft">${L.topA(esc(nm(Q.a[0])))}</span>`}</p>`;
-    rechts = `<div class="more"><h3>${b.length ? L.deeper : L.deepest}</h3>${b.length ? `<ul>${b.reverse().map(x => line(q, x.i, x.tier)).join('')}</ul>` : `<p>${L.topA(esc(nm(Q.a[0])))}</p>`}</div>${fz}<p class="q">${esc(qText(q))} <span>${L.source(esc(Q.s || ''))}</span></p>`;
+    rechts = `<div class="more"><h3>${b.length ? L.deeper : L.deepest}</h3>${b.length ? `<ul>${b.reverse().map(x => line(q, x.i, x.tier)).join('')}</ul>` : `<p>${L.topA(esc(nm(Q.a[0])))}</p>`}</div>${fz}<p class="q">${esc(qText(q))} <span>${L.source(esc(quelle(Q.s)))}</span></p>`;
   }
   return new Promise(res => {
     show(`<main class="game spiel">${hud({ ...o, zu: neu })}<div class="tafeln${rd.m != null ? ' mitkarte' : ''}" style="--c:var(--t${t})"><section>${tcard(t)}${links}</section><section>${rechts}</section></div><div class="dock go"><button class="btn big" id="nx">${last ? L.toRes : L.nextR}</button></div></main>`); quit(); say(`${T[t].pts} ${L.pts}. ${L.tiers[t]}`);
@@ -321,16 +322,16 @@ function menue(bild, titel, html) {
   halt(); const id = show(`<main class="seite matt"><div class="innen">${kopfzeile('hm', L.home, 'heim')}<section class="tafel haengt runter"><div class="titel">${bild != null ? B.fig(`bild${bild}_0`) : ''}<h2>${titel}</h2></div>${html}</section></div></main>`); if (szene !== 'menue') { szene = 'menue'; R.leer(); if (W.stufe < 3) W.setze({ zu: 45000, zeit: tageszeit() }); stufeZeigen(); } ansicht = 'seite'; W.blick(hoehe * .42, hoehe * .8); quit(); kulisse(W.stufe, .3); return id;
 }
 function trainMenu() {
-  let c = store.get('themen', Object.keys(L.cats));
+  let c = store.get('themen2', Object.keys(L.cats));
   menue(4, L.train, `<p class="lead">${L.trainD}</p><h3>${L.catsAll}</h3><div class="chips">${Object.entries(L.cats).map(([k, v]) => `<button data-c="${k}" aria-pressed="${c.includes(k)}">${v}</button>`).join('')}</div><button class="btn big" id="go">${L.start}</button>`); $('#go').disabled = !c.length;
-  on('[data-c]', e => { ton('ok'); const k = e.currentTarget.dataset.c; c = c.includes(k) ? c.filter(x => x !== k) : [...c, k]; e.currentTarget.setAttribute('aria-pressed', c.includes(k)); $('#go').disabled = !c.length; store.set('themen', c); });
+  on('[data-c]', e => { ton('ok'); const k = e.currentTarget.dataset.c; c = c.includes(k) ? c.filter(x => x !== k) : [...c, k]; e.currentTarget.setAttribute('aria-pressed', c.includes(k)); $('#go').disabled = !c.length; store.set('themen2', c); });
   on('#go', () => c.length && solo(() => G.mix(KK.newSeed(), 5, c)));
 }
 const playMap = () => solo(() => G.maps(KK.newSeed(), 8));
 async function solo(make) { const rds = make(), rs = await series(rds); ergebnis({ rds, rs, neu: true, knoepfe: `<button class="btn big" id="ag">${L.again}</button>` }); on('#ag', () => solo(make)); }
 
 // ---------- Fernduell
-const duelRds = s => G.mix('d' + s, 5);
+const duelRds = G.duell;
 function duelMenu(err) {
   menue(0, L.duel, `<p class="lead">${L.duelFromD}</p><h3>${L.duelNew}</h3><p>${L.duelNewD}</p><form id="f1"><label for="nm">${L.name}</label><input type="text" id="nm" maxlength="14" value="${esc(store.get('name', ''))}" autocomplete="off"><button class="btn">${L.start}</button></form><hr><h3>${L.duelJoin}</h3><p>${L.duelJoinD}</p><form id="f2"><label for="cd">${L.duelCode}</label><input type="text" id="cd" autocomplete="off"><p class="msg" role="status">${err === true ? L.duelBad : ''}</p><button class="btn sec">${L.duelJoin}</button></form>`);
   on('#f1', e => { e.preventDefault(); const n = $('#nm').value.trim() || L.you; store.set('name', n); duelPlay(KK.newSeed(), n, null); }, 'submit');
@@ -408,7 +409,7 @@ async function hotBall(names) {
       const setz = (x, y) => { bo.style.transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0)`; }, wurf = i => { const a0 = wo, b0 = wo = ort(i), h = 40 * W.S; W.animiere(.34, u => { setz(W.lerp(a0[0], b0[0], u), W.lerp(a0[1], b0[1], u) - 4 * h * u * (1 - u) * .7); }, 'wurf'); };
       const draw = () => { $$('.crew>div').forEach((e, i) => { e.className = (i === at ? 'on ' : '') + (life[i] ? '' : 'dead'); }); $('#who').textContent = L.ballT(names[at]); $('.saidl').innerHTML = [...used.keys()].reverse().map(i => `<span>${esc(nm(G.Q[q].a[i]))}</span>`).join(''); a.value = ''; a.focus({ preventScroll: true }); }; draw(); setz(...wo); nachFenster = () => setz(...(wo = ort(at)));
       (function f() { if (id !== run) return; const left = end - performance.now(); if (left <= 0) return res(at); ton('zuender', left / 30000); bo.classList.toggle('groß'); setTimeout(f, Math.min(620, left)); })();
-      on('form', () => { if (id !== run) return; const m = G.match(q, a.value); if (m.i == null || used.has(m.i)) { ton('falsch'); msg.textContent = m.i != null ? L.usedA(nm(G.Q[q].a[m.i])) : m.known != null ? L.known(nm(m.known)) : a.value.trim() ? L.unk : ''; shake($('form')); a.select(); return; }
+      on('form', () => { if (id !== run) return; const m = G.match(q, a.value); if (m.i == null || used.has(m.i)) { ton('falsch'); msg.textContent = m.i != null ? L.usedA(nm(G.Q[q].a[m.i])) : m.known != null && !G.Q[q].o ? L.known(nm(m.known)) : a.value.trim() ? L.unk : ''; shake($('form')); a.select(); return; }
         ton('kick'); used.set(m.i, at); msg.textContent = ''; at = step(at); end = Math.max(end, performance.now() + 6000); draw(); wurf(at); }, 'submit');
     });
     life[loser]--; ton('boom'); W.blitz('#ffb050', .8); W.ruck(9); $('.bombe').hidden = true; const e = $$(`[data-i="${loser}"] .fig`).find(x => x.offsetWidth).getBoundingClientRect(); W.funken(70, i => { const w = i / 70 * Math.PI * 2, v = 40 + Math.random() * 110; return { x: (e.left + e.width / 2) / W.S, y: (e.top + e.height / 2) / W.S, vx: Math.cos(w) * v, vy: Math.sin(w) * v - 30, g: 150, l: .5 + Math.random() * .6, a: 3, w: 2, h: 2, f: ['#ffc928', '#ff9a2b', '#ff4b52', '#fff4dc'][i % 4] }; });

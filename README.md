@@ -15,5 +15,6 @@ Reines HTML, CSS und JavaScript ohne Bauschritt. Zum Ausprobieren den Ordner mit
 | `ton.js`, `ton/` | Klänge mischen: Fankurve, Kapelle, Pfiffe |
 | `texte.js` | alle Texte auf Deutsch und Englisch |
 | `daten.js`, `karte.js` | Fragen, Antworten und Europakarte (erzeugt) |
+| `daten_zusatz.js` | Erklärungen zu den Antworten, lädt nach dem Spielstart nach (erzeugt) |
 
-Die Wahrscheinlichkeiten sind geschätzt. Datenquellen: Transfermarkt, Pantheon, Fjelstul World Cup Database, international_results, engsoccerdata, openfootball, GeoNames, Natural Earth. Schrift: Jersey (SIL Open Font License, siehe `schrift/`). Herkunft der Klänge: `ton/LIZENZEN.txt`.
+Die Wahrscheinlichkeiten sind geschätzt. Datenquellen: Transfermarkt, Pantheon, Fjelstul World Cup Database, international_results, engsoccerdata, openfootball, GeoNames, Natural Earth, EurovisionAPI (Eurovision Song Contest), mledoze/countries. Schrift: Jersey (SIL Open Font License, siehe `schrift/`). Herkunft der Klänge: `ton/LIZENZEN.txt`.
