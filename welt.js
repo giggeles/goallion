@@ -264,7 +264,7 @@ function schritt(dt) {
   const tc = Math.floor(uhr * (erregt > .5 ? 9 : 6)); if (tc !== tickC) { tickC = tc; if (stufe > 0) leuteTick(); } for (let i = 1; i < 7; i++) if (leuchtet[i] > .12) leuchtet[i] = Math.max(.12, leuchtet[i] - dt * .5);
   teil = teil.filter(p => { p.l -= dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; if (p.wind) p.x += Math.sin(p.l * 5 + p.wind) * dt * 14; return p.l > 0 && p.y < H + 8; });
 }
-let vor = 0; const bildrate = () => ruhig ? 1000 / 4 : bewegt || teil.length || plan.size ? 0 : 1000 / 13;
+let vor = 0; const bildrate = () => ruhig ? 1000 / 4 : bewegt || teil.length || plan.size ? 14 : 1000 / 13; // 14 ms: 60 Bilder je Sekunde auch auf 120-Hertz-Handys, das schont den Akku
 function schleife(jetzt) { requestAnimationFrame(schleife); if (!laeuft) return; const ab = jetzt - vor; if (ab < bildrate() - 4) return; vor = jetzt; if (!ruhig) schritt(Math.min(.05, ab / 1000) * tempo); male(); if (nachBild) nachBild(); }
 /** Wer weniger Bewegung eingestellt hat, sieht Standbilder: Jede Bewegung springt sofort ans Ende */
 function setzeRuhe(v) { ruhig = v; if (v) { plan.clear(); teil = []; } }
