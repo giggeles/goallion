@@ -3,34 +3,30 @@
 <head>
 <meta charset="utf-8">
 <title>Goallion</title>
-<meta name="description" content="Das Fußballquiz, bei dem die naheliegende Antwort verliert. Sieben Runden, jeden Tag neu, für alle gleich.">
+<meta name="description" content="Goallion ist umgezogen: https://goallion.github.io/">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta property="og:title" content="Goallion">
 <meta property="og:description" content="Das Fußballquiz, bei dem die naheliegende Antwort verliert. Schaffst du den heutigen Spieltag?">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://giggeles.github.io/goallion/">
-<meta property="og:image" content="https://giggeles.github.io/goallion/vorschau.jpg">
+<meta property="og:url" content="https://goallion.github.io/">
+<meta property="og:image" content="https://goallion.github.io/vorschau.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<meta name="theme-color" content="#17184a">
-<link rel="icon" href="icon.png" type="image/png"><link rel="apple-touch-icon" href="icon.png">
-<link rel="preload" href="atlas.png" as="image">
-<link rel="stylesheet" href="stil.css?v=14a5bd72">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://goallion.github.io/">
+<noscript><meta http-equiv="refresh" content="0;url=https://goallion.github.io/"></noscript>
+<script>
+// Leitet auf die neue Adresse weiter und gibt den Spielstand hinter dem # mit. Hier bleibt er zur Sicherheit liegen.
+(() => {
+  let stand = '';
+  try {
+    const d = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('kk:')) d[k] = localStorage.getItem(k); }
+    if (Object.keys(d).length) stand = btoa(Array.from(new TextEncoder().encode(JSON.stringify(d)), b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  } catch {}
+  const h = location.hash.slice(1);
+  location.replace('https://goallion.github.io/' + (stand ? '#umzug=' + stand + (h ? '~' + h : '') : h ? '#' + h : ''));
+})();
+</script>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;font:18px/1.5 system-ui,sans-serif;background:#17184a;color:#fff}a{color:#ffd23f}</style>
 </head>
-<body>
-<canvas id="welt" aria-hidden="true"></canvas>
-<div id="app"><p class="boot">Goallion</p></div>
-<div id="live" class="vh" aria-live="polite"></div>
-<script src="texte.js?v=ee573860"></script>
-<script src="spiel.js?v=2ee79e7b"></script>
-<script src="atlas.js?v=c11e3b2e"></script>
-<script src="bilder.js?v=fc9ac6dc"></script>
-<script src="zahlen.js?v=2844b779"></script>
-<script src="welt.js?v=6fac797c"></script>
-<script src="regie.js?v=27abc099"></script>
-<script src="ton.js?v=910af4ce"></script>
-<script src="karte.js?v=ea581a25"></script>
-<script src="daten.js?v=8a9c38ee"></script>
-<script src="app.js?v=792d4b79"></script>
-<script src="daten_zusatz.js?v=b8d4c6ef" defer></script>
-</body>
+<body><p>Goallion ist umgezogen.<br><a href="https://goallion.github.io/">Weiter zum Spiel</a></p></body>
 </html>
